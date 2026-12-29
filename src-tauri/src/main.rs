@@ -98,11 +98,18 @@ async fn open_native_window(
     Ok(())
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsSyncPayload {
+    pub app_theme: Option<String>,
+    pub color_mode: Option<String>,
+    pub accent_color: Option<String>,
+    pub language: Option<String>,
+}
+
 #[tauri::command]
-fn broadcast_theme_settings(app: tauri::AppHandle, js_code: String) {
-    for (_, window) in app.webview_windows() {
-        let _ = window.eval(&js_code);
-    }
+fn broadcast_theme_settings(app: tauri::AppHandle, settings: SettingsSyncPayload) {
+    let _ = app.emit("settings-sync", settings);
 }
 
 fn get_docker_exec_command() -> (String, Vec<PathBuf>) {

@@ -19,6 +19,7 @@ export interface TerminalSession {
   reconnect: (force?: boolean) => void;
   clear: () => void;
   fit: () => void;
+  attach: (containerEl: HTMLElement) => void;
   dispose?: () => void;
 }
 
@@ -55,9 +56,6 @@ export function getOrCreateTerminalSession(
       existing.term.options.theme = getTerminalTheme(isDark);
     }
     existing.containerName = containerName;
-    if (!existing.ws || existing.ws.readyState >= WebSocket.CLOSING) {
-      existing.reconnect();
-    }
     return existing;
   }
 
@@ -75,30 +73,54 @@ export function getOrCreateTerminalSession(
     lineHeight: 1.25,
     rightClickSelectsWord: true,
     theme: getTerminalTheme(isDark),
-    convertEol: true,
+    convertEol: false,
     cols: 80,
     rows: 24,
   });
 
   const fitAddon = new FitAddon();
   term.loadAddon(fitAddon);
-  term.open(wrapperEl);
 
   let ws: WebSocket | null = null;
   let isConnected = false;
   let triedFallback = false;
+  let isOpened = false;
+  let isDisposed = false;
+  let fontsReadyHooked = false;
+
+  const measureAndFit = () => {
+    if (!isOpened || isDisposed) return;
+    if (wrapperEl.clientWidth > 50 && wrapperEl.clientHeight > 30) {
+      fitAddon.fit();
+    }
+  };
 
   const fit = () => {
     try {
-      if (wrapperEl.clientWidth > 50 && wrapperEl.clientHeight > 30) {
-        fitAddon.fit();
-      }
+      measureAndFit();
       const cols = Math.max(term.cols || 80, 20);
       const rows = Math.max(term.rows || 24, 5);
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: "resize", cols, rows }));
       }
     } catch {}
+  };
+
+  const ensureOpened = () => {
+    if (!isOpened) {
+      term.open(wrapperEl);
+      isOpened = true;
+    }
+    if (!fontsReadyHooked && typeof document !== "undefined" && document.fonts?.ready) {
+      fontsReadyHooked = true;
+      document.fonts.ready
+        .then(() => {
+          if (!isDisposed) {
+            fit();
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const connectWs = (useFallback = false) => {
@@ -110,6 +132,10 @@ export function getOrCreateTerminalSession(
       } catch {}
       ws = null;
     }
+
+    try {
+      measureAndFit();
+    } catch {}
 
     term.write("\x1b[90mConnecting to container terminal...\x1b[0m\r\n");
 
@@ -264,7 +290,20 @@ export function getOrCreateTerminalSession(
       term.clear();
     },
     fit,
+    attach: (containerEl: HTMLElement) => {
+      if (wrapperEl.parentElement !== containerEl) {
+        containerEl.innerHTML = "";
+        containerEl.appendChild(wrapperEl);
+      }
+      ensureOpened();
+      fit();
+      if (!ws || ws.readyState >= WebSocket.CLOSING) {
+        triedFallback = false;
+        connectWs(false);
+      }
+    },
     dispose: () => {
+      isDisposed = true;
       disposables.forEach((d) => d.dispose());
       wrapperEl.removeEventListener("paste", handlePaste);
     },
@@ -272,7 +311,6 @@ export function getOrCreateTerminalSession(
 
   wrapperEl.addEventListener("paste", handlePaste);
   sessions.set(containerId, session);
-  connectWs(false);
   return session;
 }
 

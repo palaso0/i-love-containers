@@ -1,16 +1,11 @@
-import { parseDocument, Document, isMap, isSeq, YAMLMap } from "yaml";
+import { parseDocument, Document, isMap, isSeq, isScalar, YAMLMap } from "yaml";
 
 type YamlObject = { [key: string]: unknown };
 
 function scalarValue(node: unknown): unknown {
   if (node === null || node === undefined) return undefined;
-  if (
-    typeof node === "object" &&
-    "valueOf" in node &&
-    typeof (node as { valueOf?: unknown }).valueOf === "function"
-  ) {
-    return (node as { valueOf: () => unknown }).valueOf();
-  }
+  if (isScalar(node)) return node.value;
+  if (isMap(node)) return node.toJSON();
   return node;
 }
 

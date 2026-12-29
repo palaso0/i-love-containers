@@ -2628,6 +2628,15 @@ export function attachPtyWebSocket(server: http.Server) {
 
         const socketPath = activeEngine.socketPath;
 
+        const execEnv = [
+          "TERM=xterm-256color",
+          "COLORTERM=truecolor",
+          "LANG=C.UTF-8",
+          `COLUMNS=${targetCols}`,
+          `LINES=${targetRows}`,
+        ];
+        const consoleSize: [number, number] = [targetRows, targetCols];
+
         let execId: string | null = null;
         try {
           const createRes = await requestUnixSocket(
@@ -2641,11 +2650,8 @@ export function attachPtyWebSocket(server: http.Server) {
               Tty: true,
               OpenStdin: true,
               StdinOnce: false,
-              Env: [
-                "TERM=xterm-256color",
-                "COLORTERM=truecolor",
-                "LANG=C.UTF-8",
-              ],
+              ConsoleSize: consoleSize,
+              Env: execEnv,
               Cmd: [
                 "sh",
                 "-c",
@@ -2671,11 +2677,8 @@ export function attachPtyWebSocket(server: http.Server) {
                 Tty: true,
                 OpenStdin: true,
                 StdinOnce: false,
-                Env: [
-                  "TERM=xterm-256color",
-                  "COLORTERM=truecolor",
-                  "LANG=C.UTF-8",
-                ],
+                ConsoleSize: consoleSize,
+                Env: execEnv,
                 Cmd: ["/bin/sh"],
               }
             );
@@ -2698,11 +2701,8 @@ export function attachPtyWebSocket(server: http.Server) {
                 Tty: true,
                 OpenStdin: true,
                 StdinOnce: false,
-                Env: [
-                  "TERM=xterm-256color",
-                  "COLORTERM=truecolor",
-                  "LANG=C.UTF-8",
-                ],
+                ConsoleSize: consoleSize,
+                Env: execEnv,
                 Cmd: ["sh"],
               }
             );

@@ -32,15 +32,11 @@ function parseContainerDetailTab(value: string | null): ContainerDetailTab {
   return "overview";
 }
 
-declare global {
-  interface Window {
-    __applyIlcSettings?: (data: {
-      appTheme?: AppTheme;
-      colorMode?: ColorMode;
-      accentColor?: AccentColor;
-      language?: Language;
-    }) => void;
-  }
+interface SettingsSyncPayload {
+  appTheme?: AppTheme;
+  colorMode?: ColorMode;
+  accentColor?: AccentColor;
+  language?: Language;
 }
 import * as api from "@/lib/api";
 import { translations } from "@/lib/i18n";
@@ -125,12 +121,7 @@ interface AppState {
 
 const AppContext = createContext<AppState | undefined>(undefined);
 
-const broadcastSettings = (settings: {
-  appTheme?: AppTheme;
-  colorMode?: ColorMode;
-  accentColor?: AccentColor;
-  language?: Language;
-}) => {
+const broadcastSettings = (settings: SettingsSyncPayload) => {
   try {
     const bc = new BroadcastChannel("ilc-settings-sync");
     bc.postMessage(settings);
@@ -143,9 +134,7 @@ const broadcastSettings = (settings: {
       ("__TAURI_INTERNALS__" in window || "__TAURI__" in window)
     ) {
       import("@tauri-apps/api/core").then(({ invoke }) => {
-        const payload = JSON.stringify(settings);
-        const js = `window.__applyIlcSettings && window.__applyIlcSettings(${payload});`;
-        invoke("broadcast_theme_settings", { jsCode: js }).catch(() => {});
+        invoke("broadcast_theme_settings", { settings }).catch(() => {});
       });
     }
   } catch {}
@@ -340,12 +329,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   useEffect(() => {
-    const applyIncoming = (data: {
-      appTheme?: AppTheme;
-      colorMode?: ColorMode;
-      accentColor?: AccentColor;
-      language?: Language;
-    }) => {
+    const applyIncoming = (data: SettingsSyncPayload) => {
       if (data.appTheme) {
         setAppThemeState(data.appTheme);
         localStorage.setItem("ilc-app-theme", data.appTheme);
@@ -364,7 +348,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     };
 
-    window.__applyIlcSettings = applyIncoming;
+    let unlistenTauri: (() => void) | null = null;
+    let isDisposed = false;
+    if (
+      typeof window !== "undefined" &&
+      ("__TAURI_INTERNALS__" in window || "__TAURI__" in window)
+    ) {
+      import("@tauri-apps/api/event")
+        .then(({ listen }) =>
+          listen<SettingsSyncPayload>("settings-sync", (event) => {
+            if (event.payload) applyIncoming(event.payload);
+          }),
+        )
+        .then((unlisten) => {
+          if (isDisposed) {
+            unlisten();
+          } else {
+            unlistenTauri = unlisten;
+          }
+        })
+        .catch(() => {});
+    }
 
     let bc: BroadcastChannel | null = null;
     try {
@@ -388,11 +392,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     window.addEventListener("storage", handleStorage);
 
     return () => {
+      isDisposed = true;
+      if (unlistenTauri) unlistenTauri();
       if (bc) bc.close();
       window.removeEventListener("storage", handleStorage);
-      delete window.__applyIlcSettings;
     };
-  }, [applyZoomStyle]);
+  }, []);
 
   useEffect(() => {
     const themes: string[] = [

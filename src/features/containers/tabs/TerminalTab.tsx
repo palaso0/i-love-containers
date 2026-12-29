@@ -40,10 +40,7 @@ export const TerminalTab: React.FC<TerminalTabProps> = ({
       isDark,
     );
 
-    if (session.wrapperEl.parentElement !== containerEl) {
-      containerEl.innerHTML = "";
-      containerEl.appendChild(session.wrapperEl);
-    }
+    session.attach(containerEl);
 
     const safeFit = () => {
       if (
@@ -56,7 +53,12 @@ export const TerminalTab: React.FC<TerminalTabProps> = ({
       session.fit();
     };
 
-    const fitTimer = setTimeout(safeFit, 25);
+    const fitTimer = setTimeout(() => {
+      safeFit();
+      try {
+        session.term.focus();
+      } catch {}
+    }, 30);
 
     const handleContextMenu = (e: MouseEvent) => {
       const selection = session.term.getSelection();
@@ -84,33 +86,6 @@ export const TerminalTab: React.FC<TerminalTabProps> = ({
       resizeObserver.disconnect();
     };
   }, [containerId, containerName, isRunning, isDark, isActive]);
-
-  useEffect(() => {
-    if (!isActive || !isRunning) return;
-    const containerEl = terminalElementRef.current;
-    if (!containerEl) return;
-    const session = getOrCreateTerminalSession(
-      containerId,
-      containerName,
-      isDark,
-    );
-    if (session.wrapperEl.parentElement !== containerEl) {
-      containerEl.innerHTML = "";
-      containerEl.appendChild(session.wrapperEl);
-    }
-    if (!session.ws || session.ws.readyState >= WebSocket.CLOSING) {
-      session.reconnect();
-    }
-    const timer = setTimeout(() => {
-      try {
-        if (containerEl.clientWidth >= 100 && containerEl.clientHeight >= 50) {
-          session.fit();
-        }
-        session.term.focus();
-      } catch {}
-    }, 40);
-    return () => clearTimeout(timer);
-  }, [isActive, isRunning, containerId, containerName, isDark]);
 
   const handleClear = () => {
     const session = getOrCreateTerminalSession(

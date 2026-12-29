@@ -2,7 +2,7 @@
 name = "i-love-containers"
 version = "0.2.0"
 description = "I Love Containers - Modern Desktop App for Container Management"
-authors = ["you"]
+authors = ["I Love Containers Contributors"]
 edition = "2021"
 
 [build-dependencies]

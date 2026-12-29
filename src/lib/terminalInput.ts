@@ -52,6 +52,13 @@ export interface TerminalController {
   getCursorPos: () => number;
 }
 
+const ANSI_ESCAPE_REGEX =
+  /\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))/g;
+
+function getVisibleLength(str: string): number {
+  return str.replace(ANSI_ESCAPE_REGEX, "").length;
+}
+
 export function setupTerminalInput({
   term,
   getPrompt,
@@ -61,16 +68,52 @@ export function setupTerminalInput({
 }: TerminalControllerOptions): TerminalController {
   let buffer = "";
   let cursorPos = 0;
+  let prevCursorRowOffset = 0;
   const history: string[] = [...initialHistory];
   let historyIdx = -1;
   let isExecuting = false;
   let isCompleting = false;
 
+  const moveToEndOfInput = () => {
+    const cols = Math.max(1, term.cols || 80);
+    const promptLen = getVisibleLength(getPrompt());
+    const endRow = Math.floor((promptLen + buffer.length) / cols);
+    const rowsBelow = endRow - prevCursorRowOffset;
+    if (rowsBelow > 0) {
+      term.write(`\x1b[${rowsBelow}B`);
+    }
+  };
+
   const redraw = () => {
     const prompt = getPrompt();
-    const diff = buffer.length - cursorPos;
-    const moveCursorBack = diff > 0 ? `\x1b[${diff}D` : "";
-    term.write(`\r\x1b[2K${prompt}${buffer}${moveCursorBack}`);
+    const cols = Math.max(1, term.cols || 80);
+    const promptLen = getVisibleLength(prompt);
+    const totalLen = promptLen + buffer.length;
+    const needsWrapLine = totalLen > 0 && totalLen % cols === 0;
+    const endRow = Math.floor(totalLen / cols);
+    const targetOffset = promptLen + cursorPos;
+    const targetRow = Math.floor(targetOffset / cols);
+    const targetCol = targetOffset % cols;
+
+    let output = "";
+    if (prevCursorRowOffset > 0) {
+      output += `\x1b[${prevCursorRowOffset}A`;
+    }
+    output += `\r\x1b[J${prompt}${buffer}`;
+    if (needsWrapLine) {
+      output += "\r\n";
+    }
+    const rowsUp = endRow - targetRow;
+    if (rowsUp > 0) {
+      output += `\x1b[${rowsUp}A`;
+    }
+    output += "\r";
+    if (targetCol > 0) {
+      output += `\x1b[${targetCol}C`;
+    }
+
+    term.write(output);
+    prevCursorRowOffset = targetRow;
   };
 
   const insertText = (text: string) => {
@@ -166,15 +209,8 @@ export function setupTerminalInput({
         return;
       }
 
-      if (result.replacement !== undefined) {
-        buffer = result.replacement;
-        cursorPos =
-          result.newCursorPos !== undefined
-            ? result.newCursorPos
-            : buffer.length;
-      }
-
       if (result.candidates && result.candidates.length > 0) {
+        moveToEndOfInput();
         term.writeln("");
         const formattedLines = formatCompletionCandidates(
           result.candidates,
@@ -183,6 +219,15 @@ export function setupTerminalInput({
         for (const line of formattedLines) {
           term.writeln(line);
         }
+        prevCursorRowOffset = 0;
+      }
+
+      if (result.replacement !== undefined) {
+        buffer = result.replacement;
+        cursorPos =
+          result.newCursorPos !== undefined
+            ? result.newCursorPos
+            : buffer.length;
       }
 
       redraw();
@@ -302,7 +347,9 @@ export function setupTerminalInput({
     }
 
     if (code === 13) {
+      moveToEndOfInput();
       term.writeln("");
+      prevCursorRowOffset = 0;
       const cmd = buffer.trim();
 
       if (cmd === "clear") {
@@ -310,6 +357,7 @@ export function setupTerminalInput({
         buffer = "";
         cursorPos = 0;
         historyIdx = -1;
+        prevCursorRowOffset = 0;
         redraw();
         return;
       }
@@ -334,6 +382,7 @@ export function setupTerminalInput({
         historyIdx = -1;
       }
 
+      prevCursorRowOffset = 0;
       redraw();
       return;
     }
@@ -348,10 +397,12 @@ export function setupTerminalInput({
     }
 
     if (code === 3) {
+      moveToEndOfInput();
       term.writeln("^C");
       buffer = "";
       cursorPos = 0;
       historyIdx = -1;
+      prevCursorRowOffset = 0;
       redraw();
       return;
     }
@@ -396,6 +447,7 @@ export function setupTerminalInput({
       buffer = "";
       cursorPos = 0;
       historyIdx = -1;
+      prevCursorRowOffset = 0;
       redraw();
     },
     redraw,

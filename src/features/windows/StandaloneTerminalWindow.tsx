@@ -145,10 +145,7 @@ export const StandaloneTerminalWindow: React.FC<
       isDark,
     );
 
-    if (session.wrapperEl.parentElement !== containerEl) {
-      containerEl.innerHTML = "";
-      containerEl.appendChild(session.wrapperEl);
-    }
+    session.attach(containerEl);
 
     const safeFit = () => {
       if (
@@ -161,7 +158,12 @@ export const StandaloneTerminalWindow: React.FC<
       session.fit();
     };
 
-    const fitTimer = setTimeout(safeFit, 20);
+    const fitTimer = setTimeout(() => {
+      safeFit();
+      try {
+        session.term.focus();
+      } catch {}
+    }, 20);
 
     const handleContextMenu = (e: MouseEvent) => {
       const selection = session.term.getSelection();
