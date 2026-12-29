@@ -17,10 +17,18 @@ import {
   RotateCcw,
   ZoomIn,
   ZoomOut,
+  Download,
 } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
 import { AppTheme, AccentColor, Language } from "@/types";
 import { modKeySymbol } from "@/lib/platform";
+import {
+  APP_FALLBACK_VERSION,
+  checkForAppUpdate,
+  getCurrentAppVersion,
+  openExternalUpdateUrl,
+  UpdateInfo,
+} from "@/lib/updater";
 
 function getEngineIcon(type: string, className = "w-4 h-4") {
   switch (type) {
@@ -152,6 +160,28 @@ export const SettingsView: React.FC = () => {
   };
 
   const isEs = language === "es";
+
+  const [appVersion, setAppVersion] = useState(APP_FALLBACK_VERSION);
+  const [updateCheckStatus, setUpdateCheckStatus] = useState<
+    "idle" | "checking" | "upToDate" | "available" | "error"
+  >("idle");
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+
+  useEffect(() => {
+    getCurrentAppVersion().then(setAppVersion).catch(() => {});
+  }, []);
+
+  const handleCheckUpdates = async () => {
+    setUpdateCheckStatus("checking");
+    try {
+      const info = await checkForAppUpdate({ force: true });
+      setAppVersion(info.currentVersion);
+      setUpdateInfo(info);
+      setUpdateCheckStatus(info.hasUpdate ? "available" : "upToDate");
+    } catch {
+      setUpdateCheckStatus("error");
+    }
+  };
 
   const shortcuts = [
     {
@@ -600,7 +630,7 @@ export const SettingsView: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-surface/80 backdrop-blur-sm border border-border/70 rounded-xl p-3.5 flex items-center justify-between shadow-xs">
+      <div className="bg-surface/80 backdrop-blur-sm border border-border/70 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div className="flex items-center space-x-2.5">
           <div className="w-7 h-7 rounded-lg bg-surface-secondary border border-border/60 flex items-center justify-center overflow-hidden shadow-xs">
             <img
@@ -610,8 +640,13 @@ export const SettingsView: React.FC = () => {
             />
           </div>
           <div>
-            <div className="text-xs font-semibold text-foreground">
-              {t.settings.aboutTitle}
+            <div className="flex items-center space-x-2">
+              <span className="text-xs font-semibold text-foreground">
+                {t.settings.aboutTitle}
+              </span>
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-secondary border border-border/60 text-muted-foreground">
+                v{appVersion}
+              </span>
             </div>
             <div className="text-[10px] text-muted-foreground font-mono">
               {t.settings.aboutSubtitle}
@@ -619,8 +654,45 @@ export const SettingsView: React.FC = () => {
           </div>
         </div>
 
-        <div className="text-2xs text-muted-foreground font-medium bg-surface-secondary/70 border border-border/60 px-2 py-0.5 rounded-full">
-          {t.settings.aboutBadge}
+        <div className="flex items-center space-x-2">
+          {updateCheckStatus === "upToDate" && (
+            <span className="text-2xs text-status-running font-medium">
+              {t.settings.updates.upToDate}
+            </span>
+          )}
+          {updateCheckStatus === "error" && (
+            <span className="text-2xs text-status-stopped font-medium">
+              {t.settings.updates.error}
+            </span>
+          )}
+          {updateCheckStatus === "available" && updateInfo ? (
+            <button
+              onClick={() => openExternalUpdateUrl(updateInfo.downloadUrl)}
+              className="flex items-center space-x-1.5 px-2.5 py-1 bg-primary hover:bg-primary-hover text-white rounded-lg text-2xs font-medium transition-colors cursor-pointer"
+            >
+              <Download className="w-3 h-3" />
+              <span>
+                {t.settings.updates.downloadButton} (v{updateInfo.latestVersion})
+              </span>
+            </button>
+          ) : (
+            <button
+              onClick={handleCheckUpdates}
+              disabled={updateCheckStatus === "checking"}
+              className="flex items-center space-x-1.5 px-2.5 py-1 bg-surface-secondary/70 hover:bg-surface-secondary border border-border/60 text-foreground rounded-lg text-2xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3 h-3 ${
+                  updateCheckStatus === "checking" ? "animate-spin" : ""
+                }`}
+              />
+              <span>
+                {updateCheckStatus === "checking"
+                  ? t.settings.updates.checking
+                  : t.settings.updates.checkButton}
+              </span>
+            </button>
+          )}
         </div>
       </div>
     </div>

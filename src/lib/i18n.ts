@@ -323,8 +323,19 @@ export const translations = {
       readyHost: "Ready",
       shortcutsSection: "Keyboard Shortcuts",
       aboutTitle: "I Love Containers (ILC)",
-      aboutSubtitle: "v0.1.0 • Modern Container Studio",
+      aboutSubtitle: "Modern Container Studio",
       aboutBadge: "Desktop Studio",
+      updates: {
+        checkButton: "Check for Updates",
+        checking: "Checking...",
+        upToDate: "You are on the latest version",
+        availableTitle: "Update Available",
+        availableDesc: "Version v{latest} is ready (you have v{current}).",
+        downloadButton: "Download Update",
+        releaseNotes: "Release Notes",
+        later: "Later",
+        error: "Could not check for updates",
+      },
       themes: {
         liquidGlass: {
           name: "Liquid Glass",
@@ -855,8 +866,19 @@ export const translations = {
       readyHost: "Listo",
       shortcutsSection: "Atajos de Teclado",
       aboutTitle: "I Love Containers (ILC)",
-      aboutSubtitle: "v0.1.0 • Estudio Moderno de Contenedores",
+      aboutSubtitle: "Estudio Moderno de Contenedores",
       aboutBadge: "Estudio de Escritorio",
+      updates: {
+        checkButton: "Buscar Actualizaciones",
+        checking: "Buscando...",
+        upToDate: "Tienes la última versión",
+        availableTitle: "Actualización Disponible",
+        availableDesc: "La versión v{latest} está lista (tienes v{current}).",
+        downloadButton: "Descargar",
+        releaseNotes: "Notas de la versión",
+        later: "Luego",
+        error: "No se pudo buscar actualizaciones",
+      },
       themes: {
         liquidGlass: {
           name: "Liquid Glass",

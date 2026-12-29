@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { Header } from "@/components/Header";
 import { Sidebar } from "@/components/Sidebar";
 import { CommandPalette } from "@/components/CommandPalette";
+import { UpdateNotification } from "@/components/UpdateNotification";
 import { OverviewView } from "@/features/overview/OverviewView";
 import { ContainersSplitView } from "@/features/containers/ContainersSplitView";
 import { ImagesView } from "@/features/images/ImagesView";
@@ -202,6 +203,7 @@ export const App: React.FC = () => {
         </main>
       </div>
       <CommandPalette />
+      <UpdateNotification />
     </div>
   );
 };
